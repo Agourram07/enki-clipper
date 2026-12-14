@@ -104,8 +104,11 @@ def main(argv=None):
             print(f"scene cuts: {len(cuts)} (clip edges snapped within 2s)")
 
     for rank, clip in enumerate(clips, 1):
+        b = clip.breakdown or {}
         print(f"{rank}. [{fmt(clip.start)}-{fmt(clip.end)}] "
-              f"score {clip.score}  {clip.title}")
+              f"virality {clip.virality}/99 "
+              f"(hook {b.get('hook', 0)}, flow {b.get('flow', 0)}, "
+              f"complete {b.get('completeness', 0)})  {clip.title}")
     if args.dry_run:
         return 0
 
@@ -126,7 +129,9 @@ def main(argv=None):
         manifest.append({"rank": rank, "file": output.name,
                          "start": clip.start, "end": clip.end,
                          "duration": round(clip.duration, 2),
-                         "score": clip.score, "title": clip.title})
+                         "score": clip.score, "virality": clip.virality,
+                         "breakdown": clip.breakdown,
+                         "title": clip.title, "hook": clip.hook})
         print(f"rendered {output}")
     (out / "clips.json").write_text(json.dumps(manifest, indent=2),
                                      encoding="utf-8")

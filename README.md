@@ -74,6 +74,8 @@ The core is pure Python with **zero dependencies**. Extras are opt-in:
 | --- | --- |
 | 🔗 **URL input** | Pass any http(s) link yt-dlp supports. Downloads at most 720p MP4 plus subtitles (manual or automatic, converted to SRT) into a per-link folder inside your output folder, so re-runs reuse the download. No subtitles on the site? It falls back to local Whisper. |
 | 🎯 **Hook scoring** | Every 25 to 60 second window is scored from the transcript: questions, numbers, strong words, story words, speech density, silence penalty. Top non-overlapping windows win. |
+| 📈 **Virality score** | Each clip gets a 0-99 score relative to the strongest moment in the same video, with a visible breakdown: hook, flow, completeness. A ranking aid for what to post first, not a promise of views. |
+| 🪝 **Hook titles** | Titles are the best complete sentence in the clip, joined across cues and cleaned of filler openers, in English or Arabic. Windows that start and end on sentence boundaries score higher, so clips feel complete. |
 | 🎞️ **Scene-aware edges** | ffmpeg native scene detection finds real cuts; clip starts and ends snap to the nearest cut within 2 seconds, so clips never begin or end mid-shot. Fails soft: no cuts found, transcript edges stay. |
 | 📱 **Vertical render** | 1080x1920 crop or pad, loudness normalized to -14 LUFS, optional silence trim, faststart MP4. |
 | 💬 **Karaoke captions** | Word-by-word highlighted ASS captions burned in, in 4 creator styles, positioned in each platform's safe zone. |
@@ -156,6 +158,8 @@ app's buttons and description area (bottom margin in the 1080x1920 frame).
 
 ## 🗺️ Roadmap
 
+- [x] Virality score 0-99 with hook/flow/completeness breakdown
+- [x] Hook title extraction, sentence-boundary windows, Arabic hook words
 - [x] URL input with yt-dlp, subtitles included, Whisper fallback
 - [x] Scene-boundary-aware clip edges via ffmpeg scene detection
 - [x] Karaoke caption styles with per-platform safe zones
