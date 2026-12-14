@@ -7,10 +7,11 @@ from pathlib import Path
 
 from .captions import PLATFORMS, STYLES, build_ass
 from .download import download_url, is_url
+from .llm import LLMConfig, LLMError, select_clips_llm
 from .render import render_clip
 from .scenes import detect_scenes, snap_to_scenes
 from .scoring import find_clips
-from .srt import Cue, parse_srt
+from .srt import Cue, clean_cues, parse_srt
 
 
 def transcribe(video, model="small"):
@@ -64,6 +65,13 @@ def main(argv=None):
     p.add_argument("--model", default="small", help="whisper model size")
     p.add_argument("--no-scene-snap", action="store_true",
                    help="do not snap clip edges to scene cuts")
+    p.add_argument("--llm", default="auto", choices=["auto", "on", "off"],
+                   help="LLM moment selection for complete ideas: auto "
+                        "uses it when ENKI_LLM_API_KEY is set, on requires "
+                        "it, off forces heuristic scoring. Falls back to "
+                        "heuristic on any LLM error")
+    p.add_argument("--llm-model", default=None,
+                   help="LLM model name (overrides ENKI_LLM_MODEL)")
     p.add_argument("--dry-run", action="store_true",
                    help="print ranked clips without rendering")
     args = p.parse_args(argv)
@@ -90,17 +98,38 @@ def main(argv=None):
             cues = transcribe(video, args.model)
     else:
         cues = transcribe(video, args.model)
+    cues = clean_cues(cues)
     if not cues:
         raise SystemExit("No subtitle cues found.")
 
-    clips = find_clips(cues, args.count, args.min_seconds, args.max_seconds)
+    clips = None
+    if args.llm != "off":
+        config = LLMConfig.from_env(model_override=args.llm_model)
+        if config is None:
+            if args.llm == "on":
+                print("warning: --llm on but ENKI_LLM_API_KEY is not set, "
+                      "falling back to heuristic scoring")
+        else:
+            try:
+                print(f"selecting complete ideas with LLM ({config.model}) ...")
+                clips = select_clips_llm(cues, args.count, args.min_seconds,
+                                         args.max_seconds, config=config)
+            except LLMError as exc:
+                print(f"warning: LLM selection failed ({exc}), "
+                      "falling back to heuristic scoring")
+    if clips is None:
+        clips = find_clips(cues, args.count, args.min_seconds,
+                           args.max_seconds)
     if not clips:
         raise SystemExit("No clip window fits. Lower --min or check the SRT.")
 
     if not args.no_scene_snap:
         cuts = detect_scenes(video)
         if cuts:
-            clips = snap_to_scenes(clips, cuts, window=2.0)
+            # LLM edges are sentence boundaries: only expand to a cut,
+            # never cut into the idea. Heuristic edges snap nearest.
+            outward = clips[0].source == "llm"
+            clips = snap_to_scenes(clips, cuts, window=2.0, outward=outward)
             print(f"scene cuts: {len(cuts)} (clip edges snapped within 2s)")
 
     for rank, clip in enumerate(clips, 1):
@@ -109,6 +138,8 @@ def main(argv=None):
               f"virality {clip.virality}/99 "
               f"(hook {b.get('hook', 0)}, flow {b.get('flow', 0)}, "
               f"complete {b.get('completeness', 0)})  {clip.title}")
+        if clip.why:
+            print(f"   why: {clip.why}")
     if args.dry_run:
         return 0
 
@@ -131,7 +162,10 @@ def main(argv=None):
                          "duration": round(clip.duration, 2),
                          "score": clip.score, "virality": clip.virality,
                          "breakdown": clip.breakdown,
-                         "title": clip.title, "hook": clip.hook})
+                         "title": clip.title, "hook": clip.hook,
+                         "topic": clip.topic, "why": clip.why,
+                         "completeness": clip.completeness,
+                         "source": clip.source})
         print(f"rendered {output}")
     (out / "clips.json").write_text(json.dumps(manifest, indent=2),
                                      encoding="utf-8")

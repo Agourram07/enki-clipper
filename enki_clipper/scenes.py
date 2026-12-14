@@ -54,19 +54,27 @@ def _nearest(cuts, moment, window):
     return best
 
 
-def snap_to_scenes(clips, cuts, window=2.0):
-    """Snap each clip start/end to the nearest cut within ``window`` seconds.
+def snap_to_scenes(clips, cuts, window=2.0, outward=False):
+    """Snap each clip start/end to a scene cut within ``window`` seconds.
 
     Guards: a snapped clip must keep a sane duration and must not overlap
     its neighbour; an edge that would break either rule keeps its original
-    transcript-based position.
+    transcript-based position. With ``outward=True`` edges only move away
+    from the clip (start earlier, end later), which preserves complete
+    sentences chosen by LLM selection instead of cutting into them.
     """
     if not cuts:
         return list(clips)
     snapped = []
     for clip in clips:
-        start_cut = _nearest(cuts, clip.start, window)
-        end_cut = _nearest(cuts, clip.end, window)
+        if outward:
+            before = [c for c in cuts if clip.start - window <= c <= clip.start]
+            after = [c for c in cuts if clip.end <= c <= clip.end + window]
+            start_cut = max(before) if before else None
+            end_cut = min(after) if after else None
+        else:
+            start_cut = _nearest(cuts, clip.start, window)
+            end_cut = _nearest(cuts, clip.end, window)
         start = start_cut if start_cut is not None else clip.start
         end = end_cut if end_cut is not None else clip.end
         if end - start < 5.0:  # snapping collapsed the clip; revert both

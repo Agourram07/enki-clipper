@@ -42,6 +42,10 @@ class Clip:
     virality: int = 0
     breakdown: dict = field(default_factory=dict)
     hook: str = ""
+    topic: str = ""          # clear topic title (LLM selection)
+    why: str = ""            # why this clip works (LLM selection)
+    completeness: float = 0.0  # 0-100 self-contained-idea score (LLM)
+    source: str = "heuristic"  # "heuristic" or "llm"
 
     @property
     def duration(self):

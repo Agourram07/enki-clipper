@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "enki-clipper"
-version = "0.2.0"
+version = "0.3.0"
 description = "Turn a long video or a link into ranked vertical clips with burned captions. Free, open source, runs locally."
 readme = "README.md"
 requires-python = ">=3.9"

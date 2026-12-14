@@ -73,14 +73,16 @@ The core is pure Python with **zero dependencies**. Extras are opt-in:
 | Feature | What it does |
 | --- | --- |
 | 🔗 **URL input** | Pass any http(s) link yt-dlp supports. Downloads at most 720p MP4 plus subtitles (manual or automatic, converted to SRT) into a per-link folder inside your output folder, so re-runs reuse the download. No subtitles on the site? It falls back to local Whisper. |
-| 🎯 **Hook scoring** | Every 25 to 60 second window is scored from the transcript: questions, numbers, strong words, story words, speech density, silence penalty. Top non-overlapping windows win. |
+| 🧠 **Complete-idea selection (LLM)** | Optional but recommended: with an API key set, a language model reads the timestamped transcript and picks clips that are one complete idea each, starting at a sentence or topic boundary, ending after the payoff, with a clear topic title, the hook line, why it works, and a completeness score. Works with any OpenAI-compatible endpoint: NVIDIA NIM, Groq, OpenRouter, a local server. See [LLM selection](#-llm-selection-complete-ideas). |
+| 🎯 **Hook scoring (fallback)** | No key, or the LLM fails? Every 25 to 60 second window is scored locally from the transcript: questions, numbers, strong words, story words, speech density, silence penalty. Top non-overlapping windows win. |
+| 🧹 **Rolling-caption cleanup** | YouTube auto-captions repeat the previous line in every cue and overlap in time, which used to burn as 3-4 stacked lines. Repeated words are deduped, `>>` speaker markers stripped, and cue times un-overlapped before anything else happens. |
 | 📈 **Virality score** | Each clip gets a 0-99 score relative to the strongest moment in the same video, with a visible breakdown: hook, flow, completeness. A ranking aid for what to post first, not a promise of views. |
 | 🪝 **Hook titles** | Titles are the best complete sentence in the clip, joined across cues and cleaned of filler openers, in English or Arabic. Windows that start and end on sentence boundaries score higher, so clips feel complete. |
 | 🎞️ **Scene-aware edges** | ffmpeg native scene detection finds real cuts; clip starts and ends snap to the nearest cut within 2 seconds, so clips never begin or end mid-shot. Fails soft: no cuts found, transcript edges stay. |
 | 📱 **Vertical render** | 1080x1920 crop or pad, loudness normalized to -14 LUFS, optional silence trim, faststart MP4. |
 | 💬 **Karaoke captions** | Word-by-word highlighted ASS captions burned in, in 4 creator styles, positioned in each platform's safe zone. |
 | 🗂️ **Manifest** | `clips.json` with rank, file, start, end, duration, score and a title taken from the hook line. |
-| 🔒 **Private by design** | Everything runs locally. The only network call is the download you asked for. |
+| 🔒 **Private by design** | Everything runs locally by default. The only network calls are the download you asked for and, only if you set an LLM key, sending the transcript text (never the video) to the provider you configured. |
 
 ## 🧭 How it works
 
@@ -102,6 +104,41 @@ flowchart TD
     K --> L["Render: 9:16, loudnorm,<br/>burn karaoke captions"]
     L --> M["clip-01.mp4 ... clip-05.mp4<br/>+ clips.json"]
 ```
+
+## 🧠 LLM selection: complete ideas
+
+Keyword scoring finds exciting windows, but it cannot tell whether a
+window is a complete thought. A clip that starts mid-idea and never
+says what it is about does not get watched. With an API key set, a
+language model reads the transcript in timestamped chunks and returns
+clips that stand alone: sentence-boundary start, payoff ending, clear
+topic title, hook line, why it works, and a 0-100 completeness score.
+Returned times are validated and clamped to real cue boundaries,
+overlaps are deduped, and any failure falls back to heuristic scoring.
+
+Any OpenAI-compatible endpoint works. Free tiers that fit:
+
+```bash
+# NVIDIA NIM (default endpoint and model)
+export ENKI_LLM_API_KEY="your-nvidia-key"
+
+# Groq
+export ENKI_LLM_API_KEY="your-groq-key"
+export ENKI_LLM_BASE_URL="https://api.groq.com/openai/v1"
+export ENKI_LLM_MODEL="llama-3.3-70b-versatile"
+
+# OpenRouter
+export ENKI_LLM_API_KEY="your-openrouter-key"
+export ENKI_LLM_BASE_URL="https://openrouter.ai/api/v1"
+export ENKI_LLM_MODEL="meta-llama/llama-3.3-70b-instruct"
+
+enki-clipper "https://www.youtube.com/watch?v=VIDEO_ID" -n 5
+```
+
+`--llm auto` (default) uses the LLM when a key is set, `--llm on`
+warns loudly if the key is missing, `--llm off` forces local scoring.
+Note: this sends the transcript text to your chosen provider. The
+video itself never leaves your machine either way.
 
 ### Scoring in short
 
@@ -153,6 +190,8 @@ app's buttons and description area (bottom margin in the 1080x1920 frame).
 | `--no-karaoke` | off | plain captions, no word highlighting |
 | `--no-loudnorm` | off | skip loudness normalization |
 | `--no-scene-snap` | off | keep transcript edges, skip scene detection |
+| `--llm auto\|on\|off` | `auto` | LLM complete-idea selection when `ENKI_LLM_API_KEY` is set; heuristic fallback on any error |
+| `--llm-model NAME` | env or default | LLM model name, overrides `ENKI_LLM_MODEL` |
 | `--model SIZE` | `small` | Whisper model size when transcribing |
 | `--dry-run` | off | print the ranked clips, render nothing |
 
@@ -163,6 +202,9 @@ app's buttons and description area (bottom margin in the 1080x1920 frame).
 - [x] URL input with yt-dlp, subtitles included, Whisper fallback
 - [x] Scene-boundary-aware clip edges via ffmpeg scene detection
 - [x] Karaoke caption styles with per-platform safe zones
+- [x] LLM complete-idea selection (NVIDIA NIM / Groq / OpenRouter),
+      topic titles, completeness score, heuristic fallback
+- [x] YouTube rolling-caption dedupe and speaker-marker cleanup
 - [ ] Face-tracking crop so the speaker stays centered, planned as an
       optional `[face]` extra using OpenCV with the lightweight YuNet
       face detector. The core stays dependency-free either way.
