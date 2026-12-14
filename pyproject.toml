@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "enki-clipper"
-version = "0.1.0"
-description = "Turn a long video into ranked vertical clips with burned captions. Free, open source, runs locally."
+version = "0.2.0"
+description = "Turn a long video or a link into ranked vertical clips with burned captions. Free, open source, runs locally."
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
@@ -13,6 +13,7 @@ dependencies = []
 
 [project.optional-dependencies]
 whisper = ["faster-whisper"]
+url = ["yt-dlp"]
 
 [project.scripts]
 enki-clipper = "enki_clipper.cli:main"
